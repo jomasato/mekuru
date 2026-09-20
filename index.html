@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="1台をまわして遊ぶ神経衰弱。連続で当てるほど点が伸びる。電波がなくても遊べる。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="めくる">
+<meta name="theme-color" content="#f0f2ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c110f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./favicon-32.png" sizes="32x32">
+<style>
+  :root{
+    color-scheme:light dark;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    background:var(--bg);
+  }
+  [hidden]{display:none!important}
+  img{max-width:100%}
+</style>
+
+<!-- shared:start -- everything between the markers also ships as the Artifact;
+     tools/make_artifact.py cuts it back out. Edit it here. -->
+<title>めくる</title>
+<style>
+/* ---------- tokens : light ---------- */
+:root{
+  --bg:#eff2ee;
+  --panel:#ffffff;
+  --face:#ffffff;
+  --back:#4a8a6e;
+  --back-2:#3f7a61;
+  --line:#d1d9d3;
+  --ink:#101713;
+  --ink-2:#4b574f;
+  --ink-3:#7b877f;
+  --accent:#a8632a;
+  --accent-ink:#ffffff;
+  --shadow:0 1px 2px rgba(12,20,15,.10), 0 10px 26px rgba(12,20,15,.08);
+  --veil:rgba(239,242,238,.92);
+
+  --font-ui:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+  --font-num:ui-rounded,"SF Pro Rounded",-apple-system,"Hiragino Sans",system-ui,sans-serif;
+  --font-data:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+/* ---------- tokens : dark (the default look) ---------- */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c110f;
+    --panel:#161d19;
+    --face:#1d2823;
+    --back:#2d5546;
+    --back-2:#24463a;
+    --line:#26302a;
+    --ink:#e8efe9;
+    --ink-2:#97a59c;
+    --ink-3:#69776e;
+    --accent:#d98b4a;
+    --accent-ink:#231204;
+    --shadow:0 1px 2px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.38);
+    --veil:rgba(12,17,15,.92);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c110f;
+  --panel:#161d19;
+  --face:#1d2823;
+  --back:#2d5546;
+  --back-2:#24463a;
+  --line:#26302a;
+  --ink:#e8efe9;
+  --ink-2:#97a59c;
+  --ink-3:#69776e;
+  --accent:#d98b4a;
+  --accent-ink:#231204;
+  --shadow:0 1px 2px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.38);
+  --veil:rgba(12,17,15,.92);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;position:relative;
+  background:var(--bg);color:var(--ink);
+  font-family:var(--font-ui);font-size:15px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;touch-action:manipulation;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input{font:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;padding-inline:16px;overflow:hidden}
+.screen[hidden]{display:none!important}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
+
+.eyebrow{font-family:var(--font-data);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.head{display:flex;align-items:center;gap:10px;padding-block:14px 8px;min-height:52px}
+.head h1{font-size:17px;font-weight:650;margin:0;flex:1}
+.back-btn{width:40px;height:40px;margin-left:-10px;display:grid;place-items:center;color:var(--ink-2);flex:none}
+
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;min-height:54px;padding:0 20px;border-radius:14px;
+  font-weight:600;font-size:17px;
+  background:var(--panel);color:var(--ink);border:1px solid var(--line);
+  transition:transform .12s ease;
+}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;box-shadow:var(--shadow)}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink-2);min-height:44px;font-size:15px;font-weight:500}
+.btn.sm{min-height:44px;font-size:15px}
+.footer{display:flex;flex-direction:column;gap:8px;padding-block:12px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.note{color:var(--ink-3);font-size:13px;line-height:1.55}
+
+/* ---------- home ---------- */
+.home-top{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding-block:20px}
+.wordmark{font-family:var(--font-num);font-size:clamp(52px,17vw,80px);font-weight:800;letter-spacing:-.04em;line-height:1}
+.wordmark span{color:var(--accent)}
+.tagline{color:var(--ink-2);margin-top:14px}
+.rules{margin:22px 0 0;border-top:1px solid var(--line);padding-top:15px;display:flex;flex-direction:column;gap:12px}
+.rule{display:flex;gap:14px;align-items:baseline}
+.rule dt{flex:none;width:34px;font-family:var(--font-data);font-size:12px;color:var(--ink-3)}
+.rule dd{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+
+.tally{display:flex;flex-direction:column;gap:7px;border-top:1px solid var(--line);padding-top:12px;margin-top:22px}
+.tally-row{display:flex;align-items:center;gap:9px;font-size:14px}
+.tally-row .dot{width:9px;height:9px;border-radius:50%;background:var(--p);flex:none}
+.tally-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tally-row .pt{font-family:var(--font-data);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+
+/* ---------- setup ---------- */
+.seg{display:flex;gap:8px;padding-block:2px 14px}
+.seg-b{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+  border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 6px;
+  transition:border-color .12s ease;
+}
+.seg-b b{font-family:var(--font-num);font-size:17px;font-weight:700}
+.seg-b small{color:var(--ink-3);font-size:11.5px}
+.seg-b[aria-checked="true"]{border-color:var(--accent)}
+.seg-b[aria-checked="true"] b{color:var(--accent)}
+.seg-b[aria-checked="true"] small{color:var(--ink-2)}
+
+.plist{display:flex;flex-direction:column;gap:10px;padding-block:4px}
+.prow{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.prow .dot{width:12px;height:12px;border-radius:50%;background:var(--p);flex:none}
+.prow input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font-size:17px;padding:6px 0}
+.prow input::placeholder{color:var(--ink-3)}
+.prow .del{width:36px;height:36px;display:grid;place-items:center;color:var(--ink-3);flex:none}
+
+/* ---------- play ---------- */
+.chips{display:flex;gap:7px;padding-block:12px 10px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  display:flex;align-items:center;gap:7px;flex:none;
+  border:1px solid var(--line);border-radius:999px;padding:7px 13px 7px 11px;
+  background:var(--panel);transition:border-color .15s ease, background .15s ease;
+}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--p);flex:none}
+.chip .nm{font-size:14px;font-weight:600;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .pt{font-family:var(--font-data);font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink-3)}
+.chip.now{border-color:var(--p);background:var(--p-wash)}
+.chip.now .pt{color:var(--ink)}
+
+.board-wrap{flex:1;min-height:0;display:grid;place-items:center}
+#board{display:grid;gap:var(--gap);justify-content:center}
+
+/* One inner box does the turning and the two faces ride on it. Rotating each
+   face on its own also "works" until a browser flattens the 3D context, and
+   then every turned card renders edge-on as a sliver. */
+.card{
+  position:relative;width:var(--cell);height:var(--cell);
+  padding:0;background:none;
+  -webkit-perspective:640px;perspective:640px;
+}
+.card .in{
+  position:absolute;inset:0;
+  -webkit-transform-style:preserve-3d;transform-style:preserve-3d;
+  transition:transform .28s cubic-bezier(.2,.75,.3,1);
+}
+.card.up .in{transform:rotateY(180deg)}
+.card:active:not(.up) .in{transform:scale(.95)}
+.card .fc{
+  position:absolute;inset:0;border-radius:11px;
+  display:grid;place-items:center;
+  -webkit-backface-visibility:hidden;backface-visibility:hidden;
+}
+.card .bk{
+  background:var(--back);
+  background-image:repeating-linear-gradient(135deg,transparent 0 6px,var(--back-2) 6px 12px);
+}
+.card .ft{
+  background:var(--face);
+  transform:rotateY(180deg);
+  font-size:calc(var(--cell) * .48);line-height:1;
+}
+.card.done .ft{opacity:.55;box-shadow:inset 0 0 0 2px var(--o)}
+.card.done{pointer-events:none}
+
+.status{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:34px;padding-block:8px 2px;
+  font-size:14px;color:var(--ink-2);
+}
+.status b{color:var(--ink);font-weight:650}
+.status .streak{
+  font-family:var(--font-num);font-weight:800;font-size:15px;
+  color:var(--accent-ink);background:var(--accent);
+  padding:2px 10px;border-radius:999px;
+}
+
+/* ---------- final ---------- */
+.hero{padding-block:18px 10px}
+.hero .ttl{font-family:var(--font-num);font-size:clamp(28px,8.5vw,40px);font-weight:800;letter-spacing:-.03em;line-height:1.08}
+.board-list{display:flex;flex-direction:column;gap:8px}
+.srow{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.srow.first{border-color:var(--p)}
+.srow .pos{font-family:var(--font-data);font-size:13px;color:var(--ink-3);width:16px;flex:none}
+.srow .dot{width:11px;height:11px;border-radius:50%;background:var(--p);flex:none}
+.srow .who{flex:1;min-width:0}
+.srow .who .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .who .sub{font-family:var(--font-data);font-size:12px;color:var(--ink-3);margin-top:1px}
+.srow .pts{font-family:var(--font-num);font-size:21px;font-weight:700}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="s-home">
+  <div class="head">
+    <span class="eyebrow">Pass &amp; Flip</span>
+    <span style="flex:1"></span>
+    <button class="btn ghost sm" id="theme-btn" style="width:auto;padding:0 10px" aria-label="配色を切り替える">◐</button>
+  </div>
+  <div class="scroll">
+    <div class="home-top">
+      <div class="wordmark">めく<span>る</span></div>
+      <p class="tagline">1台をまわす神経衰弱。<br>連続で当てるほど、点が重くなる。</p>
+      <dl class="rules" id="rules">
+        <div class="rule"><dt>1</dt><dd>2枚めくって、絵が揃えば取れる。揃わなければ次の人へ。</dd></div>
+        <div class="rule"><dt>2</dt><dd>揃えたらもう一度めくれる。<b>連続で取るほど1組あたりの点が増える</b>（1点→2点→3点…）。</dd></div>
+        <div class="rule"><dt>3</dt><dd>取った札は、取った人の色で縁取られて場に残る。盤面がそのまま戦況になる。</dd></div>
+      </dl>
+      <div class="tally" id="recap" hidden></div>
+    </div>
+  </div>
+  <div class="footer">
+    <button class="btn primary" id="go-setup">はじめる</button>
+    <button class="btn ghost" id="go-resume" hidden>中断したゲームに戻る</button>
+    <button class="btn ghost" id="go-offline">機内で使う準備</button>
+  </div>
+</section>
+
+<!-- ============ SETUP ============ -->
+<section class="screen" id="s-setup" hidden>
+  <div class="head">
+    <button class="back-btn" data-nav="home" aria-label="戻る">←</button>
+    <h1>ゲームの設定</h1>
+  </div>
+  <div class="scroll">
+    <div class="seg" role="radiogroup" aria-label="枚数">
+      <button class="seg-b" id="sz-8"  role="radio" aria-checked="false"><b>16枚</b><small>8組 · 短い</small></button>
+      <button class="seg-b" id="sz-10" role="radio" aria-checked="true"><b>20枚</b><small>10組 · ふつう</small></button>
+      <button class="seg-b" id="sz-12" role="radio" aria-checked="false"><b>24枚</b><small>12組 · じっくり</small></button>
+    </div>
+    <div class="plist" id="plist"></div>
+    <button class="btn sm" id="add-player" style="margin-top:10px">＋ 人を増やす</button>
+    <p class="note" style="margin-top:16px">受け渡し画面は出ない。<b>全員が同じ場を見ているのが前提のゲーム</b>なので、見ていることが不利にならない。端末は順番に手渡しでいい。</p>
+    <div style="height:10px"></div>
+  </div>
+  <div class="footer">
+    <button class="btn primary" id="start-game">はじめる</button>
+  </div>
+</section>
+
+<!-- ============ PLAY ============ -->
+<section class="screen" id="s-play" hidden>
+  <div class="chips" id="chips"></div>
+  <div class="board-wrap"><div id="board"></div></div>
+  <div class="status" id="status"></div>
+  <div class="footer">
+    <button class="btn ghost" id="give-up">ゲームをやめる</button>
+  </div>
+</section>
+
+<!-- ============ FINAL ============ -->
+<section class="screen" id="s-final" hidden>
+  <div class="head"><span class="eyebrow">結果</span></div>
+  <div class="scroll">
+    <div class="hero">
+      <div class="eyebrow" style="margin-bottom:6px" id="fin-lab">Winner</div>
+      <div class="ttl" id="fin-winner"></div>
+    </div>
+    <div class="board-list" id="fin-list"></div>
+    <div style="height:16px"></div>
+  </div>
+  <div class="footer">
+    <button class="btn primary" id="fin-again">同じメンバーでもう1ゲーム</button>
+    <button class="btn ghost" id="fin-members">メンバーを変える</button>
+    <button class="btn ghost" data-nav="home">ホームへ</button>
+  </div>
+</section>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== storage ===================== */
+var K = {prefs:"mekuru.prefs", players:"mekuru.players", game:"mekuru.game", history:"mekuru.history"};
+function load(k,d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function drop(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+var prefs   = load(K.prefs, {theme:"dark", pairs:10});
+var roster  = load(K.players, null);
+var history = load(K.history, []);
+var G       = load(K.game, null);
+
+/* Twelve shapes that stay distinct at thumbnail size - no two fruits, no two
+   round things. Telling them apart must never be the hard part. */
+var SYMBOLS = ["🚀","🌵","🐙","🍕","🎸","🔑",
+               "⚓","🦋","🍄","🎈","🎲","🍉"];
+
+var COLORS = [
+  {hex:"#38bdf8", wash:"rgba(56,189,248,.12)"},
+  {hex:"#fb7a5c", wash:"rgba(251,122,92,.12)"},
+  {hex:"#4ade80", wash:"rgba(74,222,128,.12)"},
+  {hex:"#b18cff", wash:"rgba(177,140,255,.12)"}
+];
+function paint(el, i){
+  var c = COLORS[i % COLORS.length];
+  el.style.setProperty("--p", c.hex);
+  el.style.setProperty("--p-wash", c.wash);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+function $(id){ return document.getElementById(id); }
+
+var SCREENS = ["home","setup","play","final"];
+var current = "home";
+function show(n){
+  current = n;
+  for (var i=0;i<SCREENS.length;i++){ $("s-" + SCREENS[i]).hidden = SCREENS[i] !== n; }
+  if (n === "home") paintHome();
+  if (n === "play") layout();
+}
+function applyTheme(){ document.documentElement.setAttribute("data-theme", prefs.theme === "light" ? "light" : "dark"); }
+$("theme-btn").addEventListener("click", function(){
+  prefs.theme = prefs.theme === "light" ? "dark" : "light";
+  save(K.prefs, prefs); applyTheme();
+});
+
+/* ===================== game ===================== */
+var COLS = 4;
+var busy = false;
+
+function newGame(players, pairs){
+  var deck = [];
+  for (var i=0;i<pairs;i++){ deck.push(SYMBOLS[i % SYMBOLS.length], SYMBOLS[i % SYMBOLS.length]); }
+  for (var j=deck.length-1;j>0;j--){
+    var k = Math.floor(Math.random() * (j+1)), t = deck[j];
+    deck[j] = deck[k]; deck[k] = t;
+  }
+  return {
+    players: players,
+    scores: players.map(function(){ return 0; }),
+    taken:  players.map(function(){ return 0; }),
+    flips:  players.map(function(){ return 0; }),
+    deck: deck,
+    owner: deck.map(function(){ return -1; }),   /* -1 = still face down */
+    turn: 0,
+    streak: 0,
+    up: [],          /* indices currently face up and unresolved */
+    left: pairs
+  };
+}
+function persist(){ if (G) save(K.game, G); else drop(K.game); }
+function rows(){ return Math.ceil(G.deck.length / COLS); }
+
+function buildBoard(){
+  var b = $("board");
+  b.innerHTML = "";
+  b.style.gridTemplateColumns = "repeat(" + COLS + ", var(--cell))";
+  for (var i=0;i<G.deck.length;i++){
+    var c = document.createElement("button");
+    c.className = "card";
+    c.dataset.i = i;
+    c.setAttribute("aria-label", "ふせ札");
+    c.innerHTML = "<span class=\"in\"><span class=\"fc bk\"></span><span class=\"fc ft\"></span></span>";
+    if (G.owner[i] >= 0){
+      c.classList.add("up", "done");
+      c.querySelector(".ft").textContent = G.deck[i];
+      c.style.setProperty("--o", COLORS[G.owner[i] % COLORS.length].hex);
+    }
+    b.appendChild(c);
+  }
+  layout();
+}
+function layout(){
+  var wrap = document.querySelector(".board-wrap");
+  if (!wrap || !G) return;
+  var gap = G.deck.length > 20 ? 7 : 9;
+  var w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return;
+  var cw = (w - gap * (COLS - 1)) / COLS;
+  var ch = (h - gap * (rows() - 1)) / rows();
+  var cell = Math.max(38, Math.floor(Math.min(cw, ch)));
+  var root = $("s-play");
+  root.style.setProperty("--cell", cell + "px");
+  root.style.setProperty("--gap", gap + "px");
+}
+window.addEventListener("resize", layout);
+
+function paintChips(){
+  var box = $("chips");
+  box.innerHTML = "";
+  G.players.forEach(function(p, i){
+    var c = document.createElement("div");
+    c.className = "chip" + (i === G.turn ? " now" : "");
+    paint(c, i);
+    c.innerHTML = "<span class=\"dot\"></span><span class=\"nm\"></span><span class=\"pt\">" + G.scores[i] + "</span>";
+    c.querySelector(".nm").textContent = p;
+    box.appendChild(c);
+  });
+}
+function paintStatus(msg){
+  var s = $("status");
+  if (msg){ s.innerHTML = msg; return; }
+  var who = esc(G.players[G.turn]);
+  if (G.streak > 0){
+    s.innerHTML = "<b>" + who + "</b> の番 <span class=\"streak\">" + G.streak + "連取り中</span>";
+  } else {
+    s.innerHTML = "<b>" + who + "</b> の番 · 2枚めくる";
+  }
+}
+
+$("board").addEventListener("click", function(e){
+  var el = e.target.closest(".card");
+  if (!el || busy || !G) return;
+  var i = +el.dataset.i;
+  if (G.owner[i] >= 0 || G.up.indexOf(i) >= 0) return;
+  if (G.up.length >= 2) return;
+
+  el.classList.add("up");
+  el.querySelector(".ft").textContent = G.deck[i];
+  el.setAttribute("aria-label", G.deck[i]);
+  G.up.push(i);
+  G.flips[G.turn]++;
+  if (G.up.length < 2){ persist(); return; }
+
+  var a = G.up[0], b = G.up[1];
+  if (G.deck[a] === G.deck[b]){
+    G.streak++;
+    G.scores[G.turn] += G.streak;      /* a run is worth more than the same pairs apart */
+    G.taken[G.turn]++;
+    G.owner[a] = G.owner[b] = G.turn;
+    G.left--;
+    G.up = [];
+    var hex = COLORS[G.turn % COLORS.length].hex;
+    [a,b].forEach(function(ix){
+      var card = $("board").children[ix];
+      card.classList.add("done");
+      card.style.setProperty("--o", hex);
+    });
+    paintChips();
+    paintStatus(G.streak > 1
+      ? "<b>" + esc(G.players[G.turn]) + "</b> <span class=\"streak\">" + G.streak + "連取り！ +" + G.streak + "</span>"
+      : "<b>" + esc(G.players[G.turn]) + "</b> が1組 <span class=\"streak\">+1</span>");
+    persist();
+    if (G.left === 0){ busy = true; setTimeout(finish, 700); }
+    else { setTimeout(paintStatus, 1100); }
+    return;
+  }
+
+  /* a miss ends the turn - long enough to memorise, short enough not to stall */
+  busy = true;
+  persist();
+  setTimeout(function(){
+    [a,b].forEach(function(ix){
+      var card = $("board").children[ix];
+      card.classList.remove("up");
+      card.setAttribute("aria-label", "ふせ札");
+    });
+    G.up = [];
+    G.streak = 0;
+    G.turn = (G.turn + 1) % G.players.length;
+    busy = false;
+    paintChips();
+    paintStatus();
+    persist();
+  }, 950);
+});
+
+function finish(){
+  busy = false;
+  var rows2 = G.players.map(function(p,i){
+    return {name:p, color:i, pt:G.scores[i], taken:G.taken[i], flips:G.flips[i]};
+  });
+  rows2.sort(function(a,b){
+    if (b.pt !== a.pt) return b.pt - a.pt;
+    return a.flips - b.flips;          /* same score, fewer flips means it was memory */
+  });
+  var tie = rows2.length > 1 && rows2[0].pt === rows2[1].pt && rows2[0].flips === rows2[1].flips;
+
+  history.unshift({ts: Date.now(), results: rows2});
+  history = history.slice(0, 20);
+  save(K.history, history);
+
+  paint($("s-final"), rows2[0].color);
+  $("fin-lab").textContent = tie ? "Draw" : "Winner";
+  $("fin-winner").textContent = tie ? "引き分け" : rows2[0].name;
+
+  var h = "";
+  rows2.forEach(function(r, i){
+    var acc = r.flips ? Math.round(r.taken * 2 / r.flips * 100) : 0;
+    h += "<div class=\"srow" + (i === 0 && !tie ? " first" : "") + "\" style=\"--p:" + COLORS[r.color % COLORS.length].hex + "\">" +
+      "<span class=\"pos\">" + (i+1) + "</span><span class=\"dot\"></span>" +
+      "<span class=\"who\"><span class=\"nm\">" + esc(r.name) + "</span>" +
+      "<span class=\"sub\">" + r.taken + "組 · " + r.flips + "枚めくって的中率 " + acc + "%</span></span>" +
+      "<span class=\"pts\">" + r.pt + "</span></div>";
+  });
+  $("fin-list").innerHTML = h;
+
+  G = null; persist();
+  show("final");
+}
+
+/* ===================== home ===================== */
+function paintHome(){
+  var box = $("recap");
+  $("rules").hidden = history.length > 0;
+  if (!history.length){ box.hidden = true; }
+  else {
+    box.hidden = false;
+    var h = "<div class=\"eyebrow\" style=\"margin-bottom:2px\">前回</div>";
+    history[0].results.forEach(function(r){
+      h += "<div class=\"tally-row\" style=\"--p:" + COLORS[r.color % COLORS.length].hex + "\">" +
+        "<span class=\"dot\"></span><span class=\"nm\">" + esc(r.name) + "</span>" +
+        "<span class=\"pt\">" + r.pt + "</span></div>";
+    });
+    box.innerHTML = h;
+  }
+  $("go-resume").hidden = !(G && G.left > 0);
+}
+
+/* ===================== setup ===================== */
+var draft = [];
+function paintSetup(){
+  var list = $("plist");
+  list.innerHTML = "";
+  draft.forEach(function(_, i){
+    var row = document.createElement("div");
+    row.className = "prow";
+    paint(row, i);
+    row.innerHTML = "<span class=\"dot\"></span>" +
+      "<input id=\"p" + i + "\" type=\"text\" maxlength=\"10\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"プレイヤー " + (i+1) + "\">" +
+      (draft.length > 2 ? "<button class=\"del\" aria-label=\"削除\">×</button>" : "");
+    var inp = row.querySelector("input");
+    inp.value = draft[i];
+    inp.addEventListener("input", function(){ draft[i] = inp.value; });
+    var del = row.querySelector(".del");
+    if (del) del.addEventListener("click", function(){ draft.splice(i,1); paintSetup(); });
+    list.appendChild(row);
+  });
+  $("add-player").hidden = draft.length >= 4;
+  [8,10,12].forEach(function(n){
+    $("sz-" + n).setAttribute("aria-checked", prefs.pairs === n ? "true" : "false");
+  });
+}
+[8,10,12].forEach(function(n){
+  $("sz-" + n).addEventListener("click", function(){ prefs.pairs = n; save(K.prefs, prefs); paintSetup(); });
+});
+$("add-player").addEventListener("click", function(){ if (draft.length < 4){ draft.push(""); paintSetup(); } });
+$("go-setup").addEventListener("click", function(){
+  draft = roster && roster.length >= 2 ? roster.slice() : ["",""];
+  paintSetup();
+  show("setup");
+});
+function begin(players, pairs){
+  G = newGame(players, pairs);
+  busy = false;
+  persist();
+  paintChips();
+  show("play");            /* shown first: a hidden board measures zero */
+  buildBoard();
+  paintStatus();
+}
+$("start-game").addEventListener("click", function(){
+  var players = draft.map(function(n,i){ return (n || "").trim() || ("プレイヤー " + (i+1)); });
+  roster = players.slice();
+  save(K.players, roster);
+  begin(players, prefs.pairs);
+});
+$("go-resume").addEventListener("click", function(){
+  busy = false;
+  G.up = [];               /* an unresolved pair does not survive a reload */
+  paintChips();
+  show("play");
+  buildBoard();
+  paintStatus();
+});
+$("fin-again").addEventListener("click", function(){ begin(roster.slice(), prefs.pairs); });
+$("fin-members").addEventListener("click", function(){
+  draft = roster ? roster.slice() : ["",""];
+  paintSetup();
+  show("setup");
+});
+document.addEventListener("click", function(e){
+  var b = e.target.closest("[data-nav]");
+  if (b) show(b.dataset.nav);
+});
+
+/* two-step quit: a browser confirm() freezes the page on some devices */
+var armed = null;
+$("give-up").addEventListener("click", function(){
+  var b = $("give-up");
+  if (armed){ clearTimeout(armed); armed = null; b.textContent = "ゲームをやめる"; G = null; persist(); show("home"); return; }
+  b.textContent = "もう一度押すと終了";
+  armed = setTimeout(function(){ armed = null; b.textContent = "ゲームをやめる"; }, 3000);
+});
+
+/* ===================== offline sheet ===================== */
+$("go-offline").addEventListener("click", function(){
+  var v = document.createElement("div");
+  v.style.cssText = "position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--veil);overflow-y:auto";
+  v.innerHTML = "<div style=\"background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;margin-top:auto\">" +
+    "<h2 style=\"margin:0;font-size:22px;font-weight:700\">機内で使う準備</h2>" +
+    "<p class=\"note\" style=\"margin:0\"><b>1.</b> Safariの共有ボタンから「ホーム画面に追加」<br>" +
+    "<b>2.</b> 追加したアイコンから一度起動する<br>" +
+    "<b>3.</b> 搭乗前に機内モードONで、もう一度起動できるか確認</p>" +
+    "<p class=\"note\" style=\"margin:0\">ここまで確認できて初めて安心していい。得点はこの端末の中にだけ残る。</p>" +
+    "<button class=\"btn primary\" data-close=\"1\">わかった</button></div>";
+  $("s-" + current).appendChild(v);
+  v.addEventListener("click", function(e){ if (e.target.closest("[data-close]")) v.remove(); });
+});
+
+/* ===================== boot ===================== */
+applyTheme();
+if (G && !(G.players && G.left > 0)){ G = null; persist(); }
+show("home");
+})();
+</script>
+<!-- shared:end -->
+
+<script>
+/* Without this the game is just a web page: the worker is what puts it on the
+   device. A failed registration is not fatal - the page still plays online. */
+if ("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+}
+</script>
+</html>
